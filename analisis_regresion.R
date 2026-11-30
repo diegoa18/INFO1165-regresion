@@ -1,19 +1,22 @@
-# INFO-1165 | Valor mediano de las viviendas en grupos de bloques censales de California
+# =============================================================================
+# INFO-1165 | Regresión Lineal Múltiple y GAM — California Housing (N = 10,000)
+# =============================================================================
+options(width = 120)
 
+library(gclus)
+library(lmtest)
+library(car)
 library(mgcv)
 
-# 1. Preparación reproducible desde el archivo original
+### 1. Carga, limpieza y partición 80% entrenamiento / 20% prueba
 datos_raw <- read.csv("housing_raw.csv")
-datos_sin_na <- na.omit(datos_raw)
-elegibles <- subset(datos_sin_na, median_house_value < 500000)
+elegibles <- subset(na.omit(datos_raw), median_house_value < 500000)
 
-# Conserva el filtro, la muestra y la partición del proyecto original.
 set.seed(1121)
 muestra <- elegibles[sample(seq_len(nrow(elegibles)), 10000), ]
 
-# Solo hay cuatro bloques ISLAND en la muestra. Se agrupan con NEAR OCEAN.
 zona <- muestra$ocean_proximity
-zona[zona == "ISLAND"] <- "NEAR OCEAN"
+zona[zona == "ISLAND"] <- "NEAR OCEAN" # Solo 4 casos ISLAND en la muestra
 
 datos <- data.frame(
   Bloque_ID = paste0("Bloque_", seq_len(nrow(muestra))),
@@ -32,196 +35,146 @@ write.table(datos, "Datos_Viviendas_Limpios.csv", sep = ";",
             row.names = FALSE, quote = FALSE)
 
 set.seed(1121)
-indices_entrenamiento <- sample(seq_len(nrow(datos)), floor(0.8 * nrow(datos)))
-entrenamiento <- datos[indices_entrenamiento, ]
-prueba <- datos[-indices_entrenamiento, ]
+idx_train <- sample(seq_len(nrow(datos)), floor(0.80 * nrow(datos)))
+entrenamiento <- datos[idx_train, ]
+prueba <- datos[-idx_train, ]
 
-cat("\nPreparación de datos\n")
-print(c(Raw = nrow(datos_raw), Sin_NA = nrow(datos_sin_na),
-        Bajo_500_mil = nrow(elegibles), Entrenamiento = nrow(entrenamiento),
-        Prueba = nrow(prueba)))
-print(rbind(Entrenamiento = table(entrenamiento$Zona), Prueba = table(prueba$Zona)))
+c(Raw = nrow(datos_raw), Elegibles = nrow(elegibles),
+  Train = nrow(entrenamiento), Test = nrow(prueba))
 
-# 2. Ajuste con el 80% de entrenamiento
-base <- lm(Valor_Vivienda ~ 1, data = entrenamiento)
+### 2. Correlaciones y multicolinealidad (gclus::cpairs)
+# 2a. Variables brutas del bloque (evidencia de colinealidad 0.936)
+datos_brutos <- entrenamiento[, c("Valor_Vivienda", "Edad_Media",
+                                  "Dormitorios_Totales", "Habitaciones_Totales")]
+dta.r <- abs(cor(datos_brutos))
+cpairs(datos_brutos, order.single(dta.r), panel.colors = dmat.color(dta.r),
+       gap = 0.5, pch = ".", main = "Correlaciones brutas (colinealidad 0.936)")
+round(cor(datos_brutos), 4)
 
-# El LM original sirve de referencia para comparar con la especificación anterior.
-lineal_original <- lm(Valor_Vivienda ~ Edad_Media + Habitaciones_Totales,
-                      data = entrenamiento)
+# 2b. Predictores seleccionados (baja colinealidad: máx. 0.303)
+datos_sel <- entrenamiento[, c("Valor_Vivienda", "Ingreso_Mediano",
+                               "Habitaciones_por_Hogar", "Edad_Media")]
+dta.r <- abs(cor(datos_sel))
+cpairs(datos_sel, order.single(dta.r), panel.colors = dmat.color(dta.r),
+       gap = 0.5, pch = ".", main = "Correlaciones seleccionadas (escala original)")
+round(cor(datos_sel), 4)
 
-lineal_ingreso <- lm(Valor_Vivienda ~ Ingreso_Mediano, data = entrenamiento)
-formula_lineal <- Valor_Vivienda ~ Ingreso_Mediano + Habitaciones_por_Hogar +
-  Edad_Media + Zona
-lineal <- lm(formula_lineal, data = entrenamiento)
+### 3. Modelos Lineales Múltiples en escala original (80% entrenamiento)
+modelo0     <- lm(Valor_Vivienda ~ 1, data = entrenamiento)
+modelo_orig <- lm(Valor_Vivienda ~ Edad_Media + Habitaciones_Totales, data = entrenamiento)
+modelo1     <- lm(Valor_Vivienda ~ Ingreso_Mediano, data = entrenamiento)
+modelo2     <- lm(Valor_Vivienda ~ Ingreso_Mediano + Zona, data = entrenamiento)
+modelo3     <- lm(Valor_Vivienda ~ Ingreso_Mediano + Habitaciones_por_Hogar +
+                    Edad_Media + Zona, data = entrenamiento)
 
-lineal_log <- lm(update(formula_lineal, log1p(Valor_Vivienda) ~ .),
-                 data = entrenamiento)
+summary(modelo1)
+round(confint(modelo1, level = 0.95), 3)
 
-aditivo <- gam(
-  Valor_Vivienda ~ s(Ingreso_Mediano, k = 15) +
-    s(Habitaciones_por_Hogar, k = 15) + s(Edad_Media, k = 10) + Zona,
-  data = entrenamiento, method = "REML"
-)
+summary(modelo2)
+round(confint(modelo2, level = 0.95), 3)
 
-cat("\nPrueba F parcial: LM con ingreso frente al LM completo\n")
-print(anova(lineal_ingreso, lineal))
+summary(modelo3)
+round(confint(modelo3, level = 0.95), 3)
 
-cat("\nCoeficientes del LM completo e intervalos clásicos al 95%\n")
-print(cbind(coef(summary(lineal)), confint(lineal)), digits = 5)
+# Comparación ANOVA (modelos anidados) y AIC (todos en escala original)
+anova(modelo1, modelo2, modelo3)
+AIC(modelo0, modelo_orig, modelo1, modelo2, modelo3)
 
-cat("\nModelo logarítmico\n")
-print(summary(lineal_log))
+### 4. Transformación Logarítmica log1p()
+datos_log <- log1p(datos_sel)
+dta.r <- abs(cor(datos_log))
+cpairs(datos_log, order.single(dta.r), panel.colors = dmat.color(dta.r),
+       gap = 0.5, pch = ".", main = "Correlaciones seleccionadas (escala log1p)")
+round(cor(datos_log), 4)
 
-cat("\nModelo aditivo\n")
-print(summary(aditivo))
+modelo_log <- lm(log1p(Valor_Vivienda) ~ Ingreso_Mediano + Habitaciones_por_Hogar +
+                   Edad_Media + Zona, data = entrenamiento)
+summary(modelo_log)
+round(confint(modelo_log, level = 0.95), 3)
 
+### 5. Diagnóstico de residuos del LM completo (Supuestos de Gauss-Markov)
+par(mfrow = c(2, 2))
+plot(modelo3, which = c(1, 2, 3, 5), id.n = 0, pch = 16,
+     col = adjustcolor("#27516B", 0.25))
+par(mfrow = c(1, 1))
+
+plot(density(modelo3$residuals), main = "Densidad de residuos (LM completo)",
+     xlab = "Residuos (miles de USD)", lwd = 2, col = "#27516B")
+abline(v = 0, lty = 2, col = "gray45")
+
+# H0: Residuos normales (submuestra de 5,000 por límite de shapiro.test en R)
 set.seed(1121)
-cat("\nChequeo de dimensión de las bases del GAM (k)\n")
-print(k.check(aditivo))
+shapiro.test(sample(modelo3$residuals, 5000))
 
-# 3. Comparación en las mismas 2.000 observaciones de prueba
-# El ajuste de retransformación estima E[exp(error)] con los residuos de entrenamiento.
-# Sin este factor, invertir el log entrega una estimación del centro en escala log.
-factor_retransformacion <- mean(exp(residuals(lineal_log)))
-predicciones <- list(
-  predict(base, newdata = prueba),
-  predict(lineal_original, newdata = prueba),
-  predict(lineal_ingreso, newdata = prueba),
-  predict(lineal, newdata = prueba),
-  expm1(predict(lineal_log, newdata = prueba) + log(factor_retransformacion)),
-  GAM = predict(aditivo, newdata = prueba)
+# H0: Residuos homocedásticos
+bptest(modelo3)
+
+# H0: No hay autocorrelación (referencia; datos transversales en orden aleatorio)
+dwtest(modelo3)
+
+### 6. Modelos Aditivos Generalizados (GAM con mgcv)
+gam1 <- gam(Valor_Vivienda ~ s(Ingreso_Mediano, k = 15) + Zona,
+            data = entrenamiento, method = "REML")
+
+gam2 <- gam(Valor_Vivienda ~ s(Ingreso_Mediano, k = 15) +
+              s(Habitaciones_por_Hogar, k = 15) + s(Edad_Media, k = 10) + Zona,
+            data = entrenamiento, method = "REML")
+
+summary(gam2)
+AIC(modelo3, gam1, gam2)
+anova(modelo3, gam2, test = "F")
+
+# Gráficos nativos de mgcv: vista completa y zoom P1-P99 sin extremos
+plot(gam2, pages = 1, shade = TRUE, shade.col = "#D7E8ED")
+
+par(mfrow = c(1, 3))
+plot(gam2, select = 1, shade = TRUE, shade.col = "#D7E8ED",
+     xlim = quantile(entrenamiento$Ingreso_Mediano, c(0.01, 0.99)),
+     ylim = c(-110, 210), main = "s(Ingreso_Mediano) P1-P99")
+plot(gam2, select = 2, shade = TRUE, shade.col = "#D7E8ED",
+     xlim = quantile(entrenamiento$Habitaciones_por_Hogar, c(0.01, 0.99)),
+     ylim = c(-25, 60), main = "s(Hab_por_Hogar) P1-P99")
+plot(gam2, select = 3, shade = TRUE, shade.col = "#D7E8ED",
+     xlim = quantile(entrenamiento$Edad_Media, c(0.01, 0.99)),
+     ylim = c(-35, 50), main = "s(Edad_Media) P1-P99")
+par(mfrow = c(1, 1))
+
+### 7. Evaluación final en el 20% de prueba (2.000 observaciones, miles de USD)
+factor_log <- mean(exp(residuals(modelo_log)))
+preds <- list(
+  predict(modelo0, newdata = prueba),
+  predict(modelo_orig, newdata = prueba),
+  predict(modelo1, newdata = prueba),
+  predict(modelo2, newdata = prueba),
+  predict(modelo3, newdata = prueba),
+  expm1(predict(modelo_log, newdata = prueba) + log(factor_log)),
+  predict(gam2, newdata = prueba)
 )
 
-observado <- prueba$Valor_Vivienda
-errores <- vapply(predicciones, function(prediccion) observado - prediccion,
-                  numeric(nrow(prueba)))
+obs <- prueba$Valor_Vivienda
+err <- vapply(preds, function(p) obs - p, numeric(nrow(prueba)))
 
-# R² de prueba usa el promedio de los valores observados en el conjunto de prueba.
 resultados <- data.frame(
-  Modelo = c("Promedio de entrenamiento", "LM original", "LM con ingreso",
-             "LM completo", "LM log1p", "GAM"),
-  R2_Ajustado_Entrenamiento = c(
-    summary(base)$adj.r.squared, summary(lineal_original)$adj.r.squared,
-    summary(lineal_ingreso)$adj.r.squared, summary(lineal)$adj.r.squared,
-    summary(lineal_log)$adj.r.squared, summary(aditivo)$r.sq
-  ),
-  Escala_R2_Ajustado = c(rep("Miles de USD", 4), "log1p", "Miles de USD"),
-  AIC_Escala_Original = c(AIC(base), AIC(lineal_original), AIC(lineal_ingreso),
-                          AIC(lineal), NA_real_, AIC(aditivo)),
-  RMSE_Prueba = sqrt(colMeans(errores^2)),
-  MAE_Prueba = colMeans(abs(errores)),
-  R2_Prueba = 1 - colSums(errores^2) / sum((observado - mean(observado))^2)
+  Modelo    = c("Promedio", "LM original", "LM Ingreso", "LM Ing+Zona",
+                "LM completo", "LM log1p", "GAM completo"),
+  R2_Adj    = round(c(summary(modelo0)$adj.r.squared, summary(modelo_orig)$adj.r.squared,
+                      summary(modelo1)$adj.r.squared, summary(modelo2)$adj.r.squared,
+                      summary(modelo3)$adj.r.squared, summary(modelo_log)$adj.r.squared,
+                      summary(gam2)$r.sq), 3),
+  AIC       = round(c(AIC(modelo0), AIC(modelo_orig), AIC(modelo1), AIC(modelo2),
+                      AIC(modelo3), NA, AIC(gam2)), 1),
+  RMSE_Test = round(sqrt(colMeans(err^2)), 2),
+  MAE_Test  = round(colMeans(abs(err)), 2),
+  R2_Test   = round(1 - colSums(err^2) / sum((obs - mean(obs))^2), 3)
 )
+print(resultados, row.names = FALSE, na.print = "—")
 
-cat("\nComparación en prueba (RMSE y MAE en miles de USD)\n")
-print(resultados, digits = 6, row.names = FALSE, na.print = "—")
-cat("\nFactor de retransformación log1p:", factor_retransformacion, "\n")
-
-# 4. Diagnóstico del LM completo y visualización del GAM
-residuos_lineal <- residuals(lineal)
-set.seed(1121)
-cat("\nShapiro-Wilk (submuestra de 5.000 residuos del LM completo)\n")
-print(shapiro.test(sample(residuos_lineal, min(5000, length(residuos_lineal)))))
-cat("\nBreusch-Pagan (versión studentizada, LM completo)\n")
-print(lmtest::bptest(lineal))
-
-# Los casos influyentes se identifican para revisar su efecto, sin borrarlos.
-cook <- cooks.distance(lineal)
-mas_influyentes <- head(order(cook, decreasing = TRUE), 3)
-cat("\nBloques con mayor distancia de Cook en el LM completo\n")
-print(data.frame(
-  Bloque = entrenamiento$Bloque_ID[mas_influyentes],
-  Habitaciones_por_Hogar = entrenamiento$Habitaciones_por_Hogar[mas_influyentes],
-  Apalancamiento = unname(hatvalues(lineal)[mas_influyentes]),
-  Distancia_Cook = unname(cook[mas_influyentes])
-), row.names = FALSE, digits = 4)
-
-carpeta_resultados <- "resultados"
-dir.create(carpeta_resultados, showWarnings = FALSE)
-write.csv(resultados, file.path(carpeta_resultados, "metricas.csv"), row.names = FALSE)
-
-png(file.path(carpeta_resultados, "diagnostico_lm.png"),
-    width = 1200, height = 950, res = 140)
-par(mfrow = c(2, 2), mar = c(4.2, 4.2, 3, 1), mgp = c(2.4, 0.8, 0))
-plot(lineal, which = c(1, 2, 3, 5), id.n = 0, pch = 16,
-     col = adjustcolor("#27516B", 0.25),
-     caption = c("Residuos vs. ajustados", "QQ normal", "Escala-localización",
-                 "Distancia de Cook", "Residuos vs. leverage", "Cook vs. leverage"))
-invisible(dev.off())
-
-# Se muestra el rango entre los percentiles 1 y 99 de cada predictor para que los extremos no oculten la curva.
-# El ajuste usa todas las observaciones del entrenamiento.
-variables_suaves <- c("Ingreso_Mediano", "Habitaciones_por_Hogar", "Edad_Media")
-etiquetas <- c("Ingreso (decenas de miles de USD)", "Habitaciones por hogar",
-               "Edad mediana (años)")
-perfil <- entrenamiento[1, ]
-for (variable in variables_suaves) {
-  perfil[[variable]] <- median(entrenamiento[[variable]])
-}
-perfil$Zona <- factor("INLAND", levels = levels(entrenamiento$Zona))
-
-png(file.path(carpeta_resultados, "curvas_gam.png"),
-    width = 1530, height = 540, res = 135)
-par(mfrow = c(1, 3), mar = c(4.5, 4.3, 2.4, 0.8), mgp = c(2.4, 0.75, 0))
-for (i in seq_along(variables_suaves)) {
-  variable <- variables_suaves[i]
-  termino <- paste0("s(", variable, ")")
-  limites <- quantile(entrenamiento[[variable]], c(0.01, 0.99))
-  rejilla <- seq(limites[1], limites[2], length.out = 200)
-  perfiles <- perfil[rep(1, length(rejilla)), ]
-  perfiles[[variable]] <- rejilla
-
-  efecto <- predict(aditivo, newdata = perfiles, type = "terms",
-                    terms = termino, se.fit = TRUE)
-  ajuste <- efecto$fit[, 1]
-  margen <- qnorm(0.975) * efecto$se.fit[, 1]
-
-  plot(rejilla, ajuste, type = "n", ylim = range(ajuste - margen, ajuste + margen, 0),
-       xlab = etiquetas[i], ylab = "Efecto parcial (miles de USD)")
-  polygon(c(rejilla, rev(rejilla)), c(ajuste - margen, rev(ajuste + margen)),
-          col = "#D7E8ED", border = NA)
-  abline(h = 0, col = "gray45", lty = 2)
-  lines(rejilla, ajuste, lwd = 2.5, col = "#27516B")
-
-  # Contrastes para interpretar la forma de cada curva con números reproducibles.
-  cuantiles <- quantile(entrenamiento[[variable]], c(0.10, 0.25, 0.50, 0.75, 0.90))
-  perfiles_cuantiles <- perfil[rep(1, length(cuantiles)), ]
-  perfiles_cuantiles[[variable]] <- cuantiles
-  efectos_cuantiles <- predict(aditivo, newdata = perfiles_cuantiles, type = "terms",
-                               terms = termino)[, 1]
-  cat("\nEfecto parcial de", variable, "por percentil de entrenamiento\n")
-  print(round(cbind(Predictor = cuantiles, Efecto = efectos_cuantiles), 2))
-}
-invisible(dev.off())
-
-# El orden aleatorio de los bloques no define rezagos para Durbin-Watson.
-# El mapa permite examinar agrupaciones de los errores del GAM en prueba.
-residuos_gam_prueba <- observado - predicciones$GAM
-residuos_por_zona <- split(residuos_gam_prueba, prueba$Zona)
-gam_por_zona <- data.frame(
-  Zona = names(residuos_por_zona),
-  N_Prueba = unname(lengths(residuos_por_zona)),
-  RMSE_Prueba = vapply(residuos_por_zona, function(r) sqrt(mean(r^2)), numeric(1))
-)
-cat("\nRMSE del GAM por zona (miles de USD)\n")
-print(gam_por_zona, row.names = FALSE, digits = 5)
-write.csv(gam_por_zona, file.path(carpeta_resultados, "metricas_gam_por_zona.csv"),
-          row.names = FALSE)
-
-cortes <- cut(residuos_gam_prueba, breaks = c(-Inf, -50, 50, Inf),
-              labels = c("Sobreestima > 50", "Entre −50 y 50", "Subestima > 50"))
-colores_mapa <- c("#24588E", "#9AA9AA", "#AE4230")
-png(file.path(carpeta_resultados, "residuos_gam_mapa.png"),
-    width = 1100, height = 950, res = 135)
-par(mar = c(4.3, 4.3, 3, 1), mgp = c(2.4, 0.8, 0))
-plot(prueba$Longitud, prueba$Latitud, type = "n", xlab = "Longitud", ylab = "Latitud",
-     asp = 1 / cos(mean(prueba$Latitud) * pi / 180),
-     main = "Residuos del GAM en prueba")
-for (grupo in c(2, 1, 3)) {
-  indices <- cortes == levels(cortes)[grupo]
-  points(prueba$Longitud[indices], prueba$Latitud[indices], pch = 16, cex = 0.65,
-         col = adjustcolor(colores_mapa[grupo], alpha.f = 0.7))
-}
-legend("topright", legend = levels(cortes), col = colores_mapa, pch = 16,
-       title = "Observado − predicho (miles de USD)", bty = "n")
-invisible(dev.off())
+# Diagnóstico espacial de residuos del GAM en prueba
+res_gam <- obs - preds[[7]]
+cortes <- cut(res_gam, breaks = c(-Inf, -50, 50, Inf),
+              labels = c("Sobreestima > 50", "Entre -50 y 50", "Subestima > 50"))
+colores <- c("#24588E", "#9AA9AA", "#AE4230")
+plot(prueba$Longitud, prueba$Latitud, pch = 16, cex = 0.65,
+     col = adjustcolor(colores[cortes], 0.7),
+     xlab = "Longitud", ylab = "Latitud", main = "Residuos del GAM en prueba (miles USD)")
+legend("topright", legend = levels(cortes), col = colores, pch = 16, bty = "n")
