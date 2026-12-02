@@ -12,6 +12,13 @@ Bitácora del proyecto, la entrada más reciente arriba. Cada commit agrega una 
 
 ---
 
+## 2026-12-01 — Resumen del video de clase
+- **Autor:** Vicente Matus Mora (+ Claude)
+- **Tareas:** T4.4
+- **Cambios:**
+  - Se agrega `docs/video.md`, con los gráficos y la salida de consola del video `INFO1165_4_2`, para cotejar el flujo de `Clase/Tema_IV.R` con el análisis.
+- **Métricas:** sin cambios.
+
 ## 2026-12-01 — Dispersión con optim, modelos de colinealidad y resúmenes de Tema_IV
 - **Autor:** Vicente Matus Mora (+ Gemini 4 Neon)
 - **Tareas:** D5, T2.5–T2.7
