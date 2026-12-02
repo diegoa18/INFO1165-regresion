@@ -12,6 +12,14 @@ Bitácora del proyecto, la entrada más reciente arriba. Cada commit agrega una 
 
 ---
 
+## 2026-12-01 — Material de clase y revisión de la propuesta
+- **Autor:** Vicente Matus Mora (+ Claude)
+- **Tareas:** T4.4
+- **Cambios:**
+  - Se agrega `Clase/` con el script `Tema_IV.R` del docente y sus datos agrícolas, que sirven de referencia para cotejar el análisis.
+  - Se agrega `docs/REVISION_PROPUESTA.md` con la revisión de la rama `propuesta/flujo-rstudio-tema-iv` frente a `main`.
+- **Métricas:** sin cambios.
+
 ## 2026-11-28 — Auditoría de la rúbrica y reproducibilidad
 - **Autor:** Frante23 (+ Codex)
 - **Tareas:** T4.4

@@ -1,8 +1,8 @@
 # Progreso
 
-**Última actualización** 2026-11-28
+**Última actualización** 2026-12-01
 
-**Presentación** 3 de diciembre de 2026, 9:30 h (faltan 5 días)
+**Presentación** 3 de diciembre de 2026, 9:30 h (faltan 2 días)
 
 ## Próximo paso
 
