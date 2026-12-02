@@ -12,6 +12,15 @@ Bitácora del proyecto, la entrada más reciente arriba. Cada commit agrega una 
 
 ---
 
+## 2026-12-01 — Dispersión con optim, modelos de colinealidad y resúmenes de Tema_IV
+- **Autor:** Vicente Matus Mora (+ Gemini 4 Neon)
+- **Tareas:** D5, T2.5–T2.7
+- **Cambios:**
+  - Se agrega junto a `modelo1` la verificación numérica de mínimos cuadrados con `optim()` (BFGS y gradiente analítico sumado) sobre datos reales y el gráfico de dispersión comparando las rectas de `optim()` y `lm()`.
+  - Se incorporan tras las correlaciones `cpairs` los modelos `modelo_dorm`, `modelo_hab` y `modelo_colin` (con `summary()`, `confint()`, `anova()` anidados y `AIC()` frente a `modelo_orig`) para evidenciar el cambio de signo por colinealidad (`+0,0162` a `−0,0995`).
+  - Se completan `summary()` y `confint()` de `modelo_orig`, `summary()` y `plot()` de `gam1`, el comentario sobre los `edf` de `gam2` y se reemplaza `shade = TRUE` por `scheme = 1` en `plot.gam()` para eliminar los avisos de `shade` de `mgcv` 1.9.4 (quedan los 3 avisos esperables de `rug` por el recorte P1–P99).
+- **Métricas:** sin cambios en la tabla final (GAM RMSE 66,31; LM completo 68,27). Modelos de colinealidad en entrenamiento: `modelo_dorm` R² ajustado 0,005 (AIC 95.731,2), `modelo_hab` R² ajustado 0,019 (AIC 95.618,6), `modelo_colin` R² ajustado 0,045 (AIC 95.408,7), frente a `modelo_orig` R² ajustado 0,036 (AIC 95.478,9).
+
 ## 2026-12-01 — Material de clase y revisión de la propuesta
 - **Autor:** Vicente Matus Mora (+ Claude)
 - **Tareas:** T4.4

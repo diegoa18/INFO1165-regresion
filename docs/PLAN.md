@@ -39,6 +39,7 @@ Un 0 en un criterio arrastra a 0 al siguiente (Problema → Modelo → Análisis
 | D2 | Retirar la simulación de optimización y dedicar el análisis y la exposición a los datos de vivienda. | Aplicada el 2026-11-27 |
 | D3 | Conservar el filtro y la partición originales. Aplicar el log solo a la respuesta y volver a miles de USD con un factor estimado en entrenamiento. | Aplicada el 2026-11-27 |
 | D4 | Usar un mapa exploratorio de residuos en prueba. Durbin–Watson requiere un orden con sentido para la autocorrelación de primer orden. | Aplicada el 2026-11-27 |
+| D5 | Reincorporar la verificación numérica de mínimos cuadrados con `optim()` (BFGS) usando datos reales de ingreso y valor de vivienda junto a `modelo1`, revisando en parte D2 por coherencia con `Tema_IV.R`. | Aplicada el 2026-12-01 |
 
 ## Tareas
 
@@ -55,6 +56,9 @@ Cada tarea termina cuando se cumple su criterio de completado. El estado vive en
 - **T2.2** Corregir las comparaciones `anova()` para comparar solo modelos lineales anidados. Usar AIC para los demás modelos ajustados sobre la misma escala y observaciones. *Completado:* ningún `anova()` del script devuelve filas con `Df = 0`.
 - **T2.3** Calcular el RMSE de test de todos los modelos en escala original (`expm1()` para los log). *Completado:* una sola tabla final compara todos los modelos en miles de USD.
 - **T2.4** Aplicar D2. *Completado:* la sección queda como se decidió.
+- **T2.5** Agregar gráfico de dispersión (`Ingreso_Mediano` vs. `Valor_Vivienda`) con recta ajustada mediante `optim()` (BFGS) y `lm()` junto a `modelo1` (D5). *Completado:* `optim()` converge a los mismos coeficientes que `lm()` y ambas rectas se muestran en el gráfico con leyenda.
+- **T2.6** Incorporar modelos de prueba de colinealidad entre `Dormitorios_Totales` y `Habitaciones_Totales` (`modelo_dorm`, `modelo_hab`, `modelo_colin`) con `summary()`, `confint()`, `anova()` anidados y `AIC()` junto a `modelo_orig`. *Completado:* se evidencia el cambio de signo de `Dormitorios_Totales` y la comparación por ANOVA/AIC sin incorporar estos modelos a la tabla final de prueba.
+- **T2.7** Completar resúmenes y gráficos faltantes respecto de `Tema_IV.R` (`summary()` y `confint()` de `modelo_orig`, `summary()` y `plot()` de `gam1`, comentario de los `edf` de `gam2` y gráficos de `mgcv` sin avisos de `shade`). *Completado:* el script ejecuta de principio a fin sin los avisos de `shade` de `plot.gam()` y sin cambios en la tabla final de evaluación (los 3 avisos de `rug` por el recorte P1–P99 son esperables).
 
 ### Fase 3 — Análisis
 

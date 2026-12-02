@@ -72,6 +72,18 @@ Dos grupos cercanos se pueden parecer y quedar en conjuntos distintos. Para resp
 
 El umbral se aplica al valor observado para definir la muestra. Los modelos no fuerzan ese límite en sus predicciones. En prueba, la variante log entregó 13 estimaciones de al menos USD 500.000 y el GAM no entregó ninguna. Evaluamos las predicciones tal como salieron de cada ajuste.
 
+## 19. ¿Por qué optim() da lo mismo que lm()?
+
+Ambos resuelven el mismo problema de mínimos cuadrados: buscar el intercepto y la pendiente que minimizan la suma de los errores al cuadrado entre el valor observado y la recta. `lm()` encuentra esa solución de forma directa mediante álgebra matricial, mientras que `optim()` con BFGS y el gradiente analítico la obtiene de forma numérica iterativa. Como el mínimo es único, ambos coinciden en intercepto 48,06 y pendiente 39,13: por cada USD 10.000 más de ingreso mediano, el valor mediano predicho sube unos USD 39.134.
+
+## 20. ¿Qué es la colinealidad y cómo la detectaron?
+
+Ocurre cuando dos o más predictores están fuertemente correlacionados y aportan información redundante, volviendo inestables sus coeficientes individuales. La detectamos en la matriz de correlaciones (`r = 0,936` entre `Dormitorios_Totales` y `Habitaciones_Totales`) y en los ajustes de entrenamiento: `Dormitorios_Totales` pasa de tener pendiente positiva sola (`+0,0162`) a negativa al entrar junto a `Habitaciones_Totales` (`−0,0995`). En los predictores numéricos finales la correlación máxima bajó a 0,303.
+
+## 21. Si el modelo con dormitorios y habitaciones tiene mejor AIC que el modelo original, ¿por qué no lo usaron?
+
+Aunque `modelo_colin` mejora el ajuste frente a `modelo_orig` (AIC 95.408,7 frente a 95.478,9, con pruebas F anidadas de 331,03 y 214,64, p < 2,2 × 10⁻¹⁶), las variables brutas del bloque explican menos del 5 % de la variación del valor (R² ajustado de 0,045 y 0,036) y la colinealidad impide interpretar los coeficientes por separado debido al cambio de signo. Por eso cambiamos de predictores: con ingreso mediano, habitaciones por hogar, edad y zona el R² ajustado sube a 0,558 en el LM completo (AIC 89.253,1) y a 0,584 en el GAM (AIC 88.780,9).
+
 ## Pauta de exposición oral
 
 | Lámina | Punto a defender | Tiempo |

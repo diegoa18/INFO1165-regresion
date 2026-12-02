@@ -70,6 +70,14 @@ El desglose de los mismos 2.000 casos se reproduce en `resultados/metricas_gam_p
 
 En esta partición, el grupo interior obtuvo el menor RMSE y los sectores cercanos a una bahía, el mayor. Las categorías tienen tamaños distintos. El desglose describe el error dentro de la muestra y debe leerse con el mapa exploratorio.
 
+## Verificaciones complementarias: optimización, colinealidad y GAM simple
+
+Para comprobar aspectos del ajuste en entrenamiento que acompañan el flujo de la unidad, se documentan tres verificaciones adicionales sobre las mismas 8.000 observaciones:
+
+- **Optimización con `optim()`.** Al minimizar numéricamente la suma de cuadrados de los residuos con `optim()` (método BFGS y gradiente analítico) sobre `Ingreso_Mediano` y `Valor_Vivienda`, se obtienen los mismos coeficientes que `lm()` en `modelo1`: intercepto 48,06 y pendiente 39,13. En lenguaje simple, sin controlar por otras variables, por cada USD 10.000 adicionales de ingreso mediano, el valor mediano predicho de la vivienda sube unos USD 39.134 (cerca de 39 mil USD).
+- **Colinealidad en variables brutas.** `Dormitorios_Totales` y `Habitaciones_Totales` presentan una correlación de 0,936. Al entrar sola, `Dormitorios_Totales` tiene pendiente positiva (`+0,0162`, R² ajustado 0,005, AIC 95.731,2), mientras que `Habitaciones_Totales` sola da R² ajustado 0,019 y AIC 95.618,6. Al juntar ambas en `modelo_colin`, el coeficiente de dormitorios cambia de signo a `−0,0995` y el modelo llega a R² ajustado 0,045 y AIC 95.408,7, mejor que `modelo_orig` (R² ajustado 0,036 y AIC 95.478,9). Las pruebas `anova()` anidadas confirman que la segunda variable sí aporta ajuste al modelo conjunto (`F = 331,03` al sumar habitaciones a dormitorios y `F = 214,64` al sumar dormitorios a habitaciones, ambos con p < 2,2 × 10⁻¹⁶), aunque la colinealidad impide leer sus coeficientes por separado. Además, ninguna combinación de estas variables brutas explica siquiera el 5 % de la variación, lo que motivó pasar a ingreso, habitaciones por hogar, edad y zona.
+- **GAM simple (`gam1`).** Suavizar solo el ingreso mediano junto con la zona (`Valor_Vivienda ~ s(Ingreso_Mediano, k = 15) + Zona`) usa `edf = 9,79`, alcanza R² ajustado 0,557 y AIC 89.272,4. Ese ajuste queda muy cerca del LM completo (`modelo3`, AIC 89.253,1), que añade edad y habitaciones por hogar en forma lineal, y bastante por detrás de `gam2` (AIC 88.780,9), lo que confirma que la mayor ganancia no lineal aparece al suavizar también habitaciones por hogar y edad.
+
 ## Conclusiones
 
 El GAM obtuvo el menor error de los modelos evaluados. En prueba, su RMSE fue de unos **USD 66.314** y su MAE de **USD 48.515** para el valor mediano de un grupo de bloques. La mayor reducción del error se observa al incorporar el ingreso y enriquecer los predictores. El GAM aporta una mejora adicional de aproximadamente **USD 1.955 de RMSE** frente al LM completo y permite explicar relaciones que cambian de pendiente.
